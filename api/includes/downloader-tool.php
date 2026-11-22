@@ -127,6 +127,26 @@
     </div>
 </div>
 
+<!-- 300x250 Banner Ad -->
+<div class="my-6 flex justify-center items-center overflow-hidden">
+    <script>
+      atOptions = {
+        'key' : 'f463fb94df72028cd88d61fcbf9898ed',
+        'format' : 'iframe',
+        'height' : 250,
+        'width' : 300,
+        'params' : {}
+      };
+    </script>
+    <script src="https://bellnewyork.org/22/f463fb94df72028cd88d61fcbf9898ed"></script>
+</div>
+
+<!-- Native Banner Ad (High CTR under download tool) -->
+<div class="my-6 flex justify-center w-full overflow-hidden">
+    <script async="async" data-cfasync="false" src="https://bellnewyork.org/21/1e6eb938dd5b69f9901e8e4ef2de95a9"></script>
+    <div id="container-1e6eb938dd5b69f9901e8e4ef2de95a9"></div>
+</div>
+
 <!-- Scoped Toast Notification -->
 <div id="toast" class="rdt-toast">
     Notification message

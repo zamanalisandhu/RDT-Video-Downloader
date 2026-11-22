@@ -128,6 +128,37 @@ $current_year = date('Y');
         </svg>
     </button>
 
+    <!-- Sticky Mobile Footer Ad (320x50) -->
+    <div id="sticky-mobile-ad" class="fixed bottom-0 left-0 right-0 z-50 flex justify-center items-center bg-white/95 border-t border-slate-200 py-1 shadow-lg sm:hidden">
+        <div class="relative">
+            <button onclick="document.getElementById('sticky-mobile-ad').style.display='none'" aria-label="Close ad" class="absolute -top-3 -right-3 bg-slate-800 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs leading-none shadow cursor-pointer">&times;</button>
+            <script>
+              atOptions = {
+                'key' : 'c515e9acec2fe290aa8d53c31db48e22',
+                'format' : 'iframe',
+                'height' : 50,
+                'width' : 320,
+                'params' : {}
+              };
+            </script>
+            <script src="https://bellnewyork.org/22/c515e9acec2fe290aa8d53c31db48e22"></script>
+        </div>
+    </div>
+
+    <!-- Desktop Floating Sidebar Ad (160x300) -->
+    <div class="hidden 2xl:block fixed right-4 top-1/2 -translate-y-1/2 z-40 bg-white/90 p-1 rounded-xl shadow-md border border-slate-200">
+        <script>
+          atOptions = {
+            'key' : '3d1b99f2832bd7b30e9cf8c05ae72d80',
+            'format' : 'iframe',
+            'height' : 300,
+            'width' : 160,
+            'params' : {}
+          };
+        </script>
+        <script src="https://bellnewyork.org/22/3d1b99f2832bd7b30e9cf8c05ae72d80"></script>
+    </div>
+
     <!-- App Scripts (Split ES6 Javascripts) -->
     <script src="/assets/js/theme.js?v=<?php echo ASSET_VERSION; ?>" defer></script>
     <script src="/assets/js/downloader.js?v=<?php echo ASSET_VERSION; ?>" defer></script>

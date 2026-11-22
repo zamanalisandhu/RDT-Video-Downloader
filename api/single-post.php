@@ -326,6 +326,12 @@ require_once __DIR__ . '/includes/header.php';
                 <?php echo $final_content; ?>
             </div>
 
+            <!-- Native Banner Ad -->
+            <div class="my-8 flex justify-center w-full overflow-hidden">
+                <script async="async" data-cfasync="false" src="https://bellnewyork.org/21/1e6eb938dd5b69f9901e8e4ef2de95a9"></script>
+                <div id="container-1e6eb938dd5b69f9901e8e4ef2de95a9"></div>
+            </div>
+
             <!-- Injected FAQ section -->
             <?php if ($has_faqs): ?>
                 <div class="faq-section mt-12 pt-10 border-t border-slate-100">

@@ -90,6 +90,10 @@ function is_active_route($href) {
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4114138931654030"
          crossorigin="anonymous"></script>
 
+    <!-- Adsterra Popunder & Social Bar -->
+    <script data-cfasync="false" src="https://accountut.com/1/d38acfc90d5253bec1c9a1fdc3eaf971"></script>
+    <script data-cfasync="false" src="https://bellnewyork.org/14/94b92d3213daa46a99c0c944aa02f3e8"></script>
+
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-JN1CF5G7T8"></script>
     <script>
