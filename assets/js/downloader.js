@@ -5,6 +5,8 @@
 
 (function() {
     const API_ENDPOINT = "/api/video-info";
+    const PROXY_URL = "https://rdtapidownload.techiesline.workers.dev";
+    const MUX_MODULE = "/assets/js/media-mux.js?v=1";
     
     let currentInfo = null;
     let currentUrl = "";
@@ -49,6 +51,65 @@
             return url;
         }
         return url;
+    }
+
+    function proxied(url) {
+        return `${PROXY_URL}?download=${encodeURIComponent(url)}`;
+    }
+
+    /**
+     * The API returns a single quality without sound. Read Reddit's own manifest to
+     * get every quality, the separate audio file and the real duration.
+     * Returns null when the post has no readable manifest.
+     */
+    async function loadRedditFormats(formats) {
+        const match = (formats || []).map(f => String(f.download_url || "").match(/v\.redd\.it(?:\/|%2F)([a-z0-9]+)/i)).find(Boolean);
+        if (!match) return null;
+        const base = `https://v.redd.it/${match[1]}/`;
+
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8000);
+        try {
+            const response = await fetch(proxied(base + "DASHPlaylist.mpd"), { signal: controller.signal });
+            if (!response.ok) return null;
+            const xml = new DOMParser().parseFromString(await response.text(), "application/xml");
+            const videos = new Map();
+            let audio = null;
+
+            for (const rep of xml.getElementsByTagName("Representation")) {
+                const file = rep.getElementsByTagName("BaseURL")[0]?.textContent.trim();
+                if (!file) continue;
+                const url = new URL(file, base);
+                if (url.origin !== "https://v.redd.it") continue;
+                const mime = rep.getAttribute("mimeType") || rep.parentNode.getAttribute("mimeType") || "";
+                const bandwidth = parseInt(rep.getAttribute("bandwidth"), 10) || 0;
+                if (mime.startsWith("audio")) {
+                    if (!audio || bandwidth > audio.bandwidth) audio = { url: url.href, bandwidth };
+                } else if (mime.startsWith("video")) {
+                    // New files are named by quality (DASH_720.mp4); older ones by bitrate
+                    const named = file.match(/DASH_(\d+)\.mp4/i);
+                    const height = parseInt(named ? named[1] : rep.getAttribute("height"), 10) || 0;
+                    if (!videos.has(height) || bandwidth > videos.get(height).bandwidth) {
+                        videos.set(height, { height, quality: `${height}p`, bandwidth, videoUrl: url.href });
+                    }
+                }
+            }
+            if (!videos.size) return null;
+
+            const list = [...videos.values()].sort((a, b) => b.height - a.height);
+            if (audio) {
+                list.forEach(f => { f.audioUrl = audio.url; f.bandwidth += audio.bandwidth; });
+                list.push({ height: 0, quality: "Audio (M4A)", bandwidth: audio.bandwidth, audioUrl: audio.url });
+            }
+            const time = (xml.documentElement.getAttribute("mediaPresentationDuration") || "")
+                .match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:([\d.]+)S)?$/);
+            const duration = time ? (+time[1] || 0) * 3600 + (+time[2] || 0) * 60 + (+time[3] || 0) : 0;
+            return { formats: list, duration };
+        } catch (_) {
+            return null;
+        } finally {
+            clearTimeout(timer);
+        }
     }
 
     function formatDuration(secondsStr) {
@@ -196,6 +257,11 @@
                 });
 
                 const data = await response.json();
+                const reddit = data.success ? await loadRedditFormats(data.formats) : null;
+                if (reddit) {
+                    data.formats = reddit.formats;
+                    data.duration = reddit.duration || data.duration;
+                }
                 if (loader) loader.style.display = "none";
                 fetchBtn.disabled = false;
                 fetchBtn.innerHTML = `
@@ -286,10 +352,10 @@
                     btn.className = "rdt-quality-btn";
                     btn.innerHTML = `
                         <svg style="width: 14px; height: 14px; display: block;" class="text-slate-400 group-hover:text-brand-orange" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                        <span>${f.quality}</span>
+                        <span></span>
                     `;
-                    const isAudio = f.quality.includes('audio');
-                    btn.onclick = () => triggerDownload(f.download_url, isAudio);
+                    btn.querySelector("span").textContent = f.quality || "Video";
+                    btn.onclick = () => downloadFormat(f);
                     if (qualitiesGrid) qualitiesGrid.appendChild(btn);
                 });
 
@@ -299,13 +365,14 @@
                     const heightB = parseInt(b.height) || 0;
                     return heightB - heightA;
                 });
-                const bestFormatObj = sortedFormats[0];
+                const audioFormat = data.formats.find(f => f.audioUrl && !f.videoUrl);
+                const wantsAudio = window.location.pathname === "/reddit-to-mp3";
+                const bestFormatObj = (wantsAudio && audioFormat) || sortedFormats[0];
                 
                 if (bestFormatObj) {
                     if (bestDlBtn) {
                         bestDlBtn.style.display = "flex";
-                        const bestIsAudio = bestFormatObj.quality ? bestFormatObj.quality.includes('audio') : false;
-                        bestDlBtn.onclick = () => triggerDownload(bestFormatObj.download_url, bestIsAudio);
+                        bestDlBtn.onclick = () => downloadFormat(bestFormatObj);
                     }
                 } else {
                     if (bestDlBtn) bestDlBtn.style.display = "none";
@@ -323,6 +390,64 @@
             }
 
             if (resultBox) resultBox.style.display = "block";
+        }
+
+        let muxing = false;
+
+        // Formats with a separate audio file are joined in the browser; the rest download directly
+        async function downloadFormat(f) {
+            if (!f.audioUrl) {
+                triggerDownload(f.videoUrl || f.download_url, (f.quality || "").includes("audio"));
+                return;
+            }
+            if (muxing) {
+                showToast("A download is already in progress.", "info");
+                return;
+            }
+            muxing = true;
+
+            const info = currentInfo;
+            const progressBar = document.getElementById("download-progress-bar");
+            const progressFill = document.getElementById("download-progress-fill");
+            const expected = (f.bandwidth / 8) * (parseFloat(info?.duration) || 0);
+            let received = 0;
+            if (progressBar) progressBar.style.display = "block";
+            if (progressFill) progressFill.style.width = "2%";
+            showToast(f.videoUrl ? "Preparing video with sound..." : "Preparing audio...", "info");
+
+            try {
+                const { muxMedia } = await import(MUX_MODULE);
+                const blob = await muxMedia({
+                    videoUrl: f.videoUrl && proxied(f.videoUrl),
+                    audioUrl: proxied(f.audioUrl),
+                    onBytes: n => {
+                        received += n;
+                        if (progressFill && expected) progressFill.style.width = `${Math.min(95, received / expected * 95)}%`;
+                    }
+                });
+                if (progressFill) progressFill.style.width = "100%";
+
+                const slug = (info?.title || "reddit_file").slice(0, 50).replace(/[^a-z0-9]/gi, "_").toLowerCase();
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(blob);
+                a.download = `rdtvideodownloader.com_${slug}.${f.videoUrl ? "mp4" : "m4a"}`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+                showToast("Download started!", "success");
+            } catch (err) {
+                console.error("Muxing failed", err);
+                if (f.videoUrl) {
+                    triggerDownload(f.videoUrl, false);
+                    showToast("Couldn't add sound. Downloading video only.", "error");
+                } else {
+                    showToast("Couldn't download the audio. Please try again.", "error");
+                }
+            } finally {
+                muxing = false;
+                setTimeout(() => { if (progressBar && !muxing) progressBar.style.display = "none"; }, 800);
+            }
         }
 
         let progressInterval = null;
