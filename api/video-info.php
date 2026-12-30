@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/includes/http.php';
+
 header("Content-Type: application/json; charset=UTF-8");
 header("Access-Control-Allow-Origin: *");
 header("Access-Control-Allow-Headers: Content-Type, Authorization");
@@ -15,14 +17,13 @@ if (!empty($data['url'])) {
     $target_url = trim($data['url']);
     
     // Automatically resolve Reddit mobile share links (/s/)
-    if (strpos($target_url, '/s/') !== false) {
+    if (strpos($target_url, '/s/') !== false && rdt_is_reddit_url($target_url)) {
         $rx_url = preg_replace('#https?://(www\.)?reddit\.com#i', 'https://rxddit.com', $target_url);
         $ch_rx = curl_init($rx_url);
         curl_setopt($ch_rx, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch_rx, CURLOPT_FOLLOWLOCATION, false);
         curl_setopt($ch_rx, CURLOPT_TIMEOUT, 6);
-        curl_setopt($ch_rx, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch_rx, CURLOPT_SSL_VERIFYHOST, false);
+        rdt_curl_secure($ch_rx);
         $html = curl_exec($ch_rx);
         curl_close($ch_rx);
 
@@ -36,8 +37,7 @@ if (!empty($data['url'])) {
             curl_setopt($ch_expand, CURLOPT_RETURNTRANSFER, true);
             curl_setopt($ch_expand, CURLOPT_FOLLOWLOCATION, false);
             curl_setopt($ch_expand, CURLOPT_TIMEOUT, 5);
-            curl_setopt($ch_expand, CURLOPT_SSL_VERIFYPEER, false);
-            curl_setopt($ch_expand, CURLOPT_SSL_VERIFYHOST, false);
+            rdt_curl_secure($ch_expand);
             curl_setopt($ch_expand, CURLOPT_HTTPHEADER, [
                 'User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
                 'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
@@ -60,8 +60,7 @@ curl_setopt($ch, CURLOPT_POST, true);
 curl_setopt($ch, CURLOPT_POSTFIELDS, $input);
 curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
 curl_setopt($ch, CURLOPT_TIMEOUT, 15);
-curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+rdt_curl_secure($ch);
 $output = curl_exec($ch);
 $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 curl_close($ch);

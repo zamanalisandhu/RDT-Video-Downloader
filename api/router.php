@@ -107,6 +107,6 @@ if (preg_match('/^\/([a-zA-Z0-9\-]+)$/', $path, $matches)) {
 
 // Fallback: render 404 using single-post.php error handler
 header("HTTP/1.1 404 Not Found");
-$_GET['slug'] = ''; // force 404 block
+$force_404 = true;
 include __DIR__ . '/single-post.php';
 exit;

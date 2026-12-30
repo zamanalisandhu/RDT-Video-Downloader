@@ -12,12 +12,27 @@
     function isValidRedditUrl(url) {
         if (!url || typeof url !== 'string') return false;
         if (url.includes("permalink=http")) return true;
-        const patterns = [
-            /^https?:\/\/(www\.|old\.|m\.|np\.)?reddit\.com\//i,
-            /^https?:\/\/redd\.it\//i,
-            /^https?:\/\/v\.redd\.it\//i
-        ];
-        return patterns.some(pattern => pattern.test(url.trim()));
+        return /^https?:\/\/([a-z0-9-]+\.)*(reddit\.com|redd\.it)\//i.test(url.trim());
+    }
+
+    // Add a missing https:// and map reddit.com variants (new., old., m. ...) to www.
+    function normalizeRedditUrl(url) {
+        url = url.trim();
+        if (/^([a-z0-9-]+\.)*(reddit\.com|redd\.it)\//i.test(url)) url = "https://" + url;
+        return url.replace(/^https?:\/\/([a-z0-9-]+\.)*reddit\.com\//i, "https://www.reddit.com/");
+    }
+
+    // i.redd.it and preview.redd.it links already are the media file
+    function isDirectImageUrl(url) {
+        return /^https?:\/\/(i|preview)\.redd\.it\//i.test(url);
+    }
+
+    function getMediaExtension(url) {
+        try {
+            const match = new URL(url).pathname.match(/\.(jpe?g|png|gif|webp|mp4)$/i);
+            if (match) return match[1].toLowerCase();
+        } catch (_) {}
+        return "mp4";
     }
 
     function extractRedditUrl(url) {
@@ -143,7 +158,7 @@
         if (resetBtn) resetBtn.addEventListener("click", resetDownloader);
 
         fetchBtn.addEventListener("click", async () => {
-            let url = input.value.trim();
+            let url = normalizeRedditUrl(input.value);
             if (!url) {
                 if (errorText) errorText.textContent = "Please paste a Reddit link first.";
                 if (errorCard) errorCard.style.display = "flex";
@@ -154,7 +169,15 @@
                 if (errorCard) errorCard.style.display = "flex";
                 return;
             }
-            url = extractRedditUrl(url);
+            url = normalizeRedditUrl(extractRedditUrl(url));
+
+            if (isDirectImageUrl(url)) {
+                if (errorCard) errorCard.style.display = "none";
+                currentInfo = { title: "Reddit image", thumbnail: url, url: url };
+                currentUrl = url;
+                renderResult(currentInfo);
+                return;
+            }
 
             if (errorCard) errorCard.style.display = "none";
             if (resultBox) resultBox.style.display = "none";
@@ -318,7 +341,7 @@
             const titleSlug = currentInfo?.title 
                 ? currentInfo.title.slice(0, 50).replace(/[^a-z0-9]/gi, '_').toLowerCase() 
                 : 'reddit_file';
-            const extension = isAudio ? 'mp3' : 'mp4';
+            const extension = isAudio ? 'mp3' : getMediaExtension(rawDownloadUrl);
             const fileName = `${domain}_${titleSlug}.${extension}`;
 
             // Ensure proper proxy URL with filename attached (matching Chrome extension logic)

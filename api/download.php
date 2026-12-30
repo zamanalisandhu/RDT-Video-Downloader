@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/includes/http.php';
+
 header("Access-Control-Allow-Origin: *");
 header("Access-Control-Allow-Headers: Content-Type, Authorization");
 header("Access-Control-Allow-Methods: POST, GET, OPTIONS");
@@ -20,9 +22,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         exit;
     }
 
+    $url = trim($url);
+    if (!rdt_is_reddit_url($url)) {
+        http_response_code(400);
+        header('Content-Type: application/json');
+        echo json_encode(["success" => false, "error" => "Invalid Reddit URL"]);
+        exit;
+    }
+
     // 1. Resolve downloadUrl from Cloudflare Worker using a POST request
     $payload = [
-        'url' => trim($url),
+        'url' => $url,
         'quality' => preg_match('/^\d+$/', $quality) ? intval($quality) : $quality,
         'ext' => 'mp4',
         'audioOnly' => $audioOnly
@@ -34,8 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     curl_setopt($ch, CURLOPT_POST, true);
     curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
     curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
-    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+    rdt_curl_secure($ch);
     $response = curl_exec($ch);
     $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
@@ -74,8 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         flush();
         return strlen($chunk);
     });
-    curl_setopt($ch2, CURLOPT_SSL_VERIFYPEER, false);
-    curl_setopt($ch2, CURLOPT_SSL_VERIFYHOST, false);
+    rdt_curl_secure($ch2);
     curl_exec($ch2);
     curl_close($ch2);
     exit;
@@ -90,8 +98,7 @@ curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 curl_setopt($ch, CURLOPT_POST, true);
 curl_setopt($ch, CURLOPT_POSTFIELDS, $input);
 curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
-curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+rdt_curl_secure($ch);
 $output = curl_exec($ch);
 $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 curl_close($ch);
