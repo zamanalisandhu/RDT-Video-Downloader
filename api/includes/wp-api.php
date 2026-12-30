@@ -3,6 +3,8 @@
  * RDT Video Downloader - WordPress REST API Helper
  */
 
+require_once __DIR__ . '/http.php';
+
 class WPApiHelper {
     private static $api_url = "https://admin.rdtvideodownloader.com/wp-json/wp/v2";
 
@@ -55,8 +57,7 @@ class WPApiHelper {
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_TIMEOUT, 8);
         curl_setopt($ch, CURLOPT_USERAGENT, 'RDT-PHP-Downloader/1.0');
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+        rdt_curl_secure($ch);
         $output = curl_exec($ch);
         $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         curl_close($ch);

@@ -7,13 +7,13 @@ require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/includes/functions.php';
 
 $slug = $_GET['slug'] ?? '';
-if (empty($slug)) {
+if (empty($slug) && empty($force_404)) {
     header("Location: /blog");
     exit;
 }
 
 // Fetch single post (cached)
-$post = rdt_get_post_by_slug($slug);
+$post = empty($force_404) ? rdt_get_post_by_slug($slug) : null;
 
 if (!$post) {
     header("HTTP/1.1 404 Not Found");

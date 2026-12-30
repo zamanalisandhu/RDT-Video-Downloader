@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/http.php';
 
 /**
  * Sanitize inputs for secure HTML rendering (XSS Protection)
@@ -42,8 +43,11 @@ function rdt_fetch_wp_api($endpoint, $ttl = 3600) {
     $cache_file = $cache_dir . md5($endpoint) . '.json';
     $cache_exists = file_exists($cache_file);
 
-    // Force clear cache if URL parameter ?clear_cache=1 or ?purge=1 is present
-    if (isset($_GET['clear_cache']) || isset($_GET['purge'])) {
+    // Clear the cache for ?clear_cache=<token>, where the token is the
+    // CACHE_PURGE_TOKEN environment variable. Disabled when that is not set.
+    $purge_token = (string)getenv('CACHE_PURGE_TOKEN');
+    $given_token = $_GET['clear_cache'] ?? '';
+    if ($purge_token !== '' && is_string($given_token) && hash_equals($purge_token, $given_token)) {
         if (is_dir($cache_dir)) {
             $files = glob($cache_dir . '/*');
             foreach ($files as $file) {
@@ -67,8 +71,7 @@ function rdt_fetch_wp_api($endpoint, $ttl = 3600) {
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_TIMEOUT, 6);
     curl_setopt($ch, CURLOPT_USERAGENT, 'RDT-PHP-Downloader/1.0');
-    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+    rdt_curl_secure($ch);
     $output = curl_exec($ch);
     $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
@@ -115,8 +118,7 @@ function rdt_fetch_html_seo($url) {
     curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
     curl_setopt($ch, CURLOPT_TIMEOUT, 4);
     curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
-    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-    curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+    rdt_curl_secure($ch);
     $html = curl_exec($ch);
     curl_close($ch);
 
