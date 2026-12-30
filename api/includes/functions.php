@@ -149,9 +149,11 @@ function rdt_fetch_html_seo($url) {
 }
 
 /**
- * Maps WordPress post format to structured array
+ * Maps WordPress post format to structured array.
+ * $crawl_seo fetches the live WordPress page for its SEO tags: one slow request
+ * per post, so only use it for a single post, never for lists.
  */
-function rdt_map_post($wp_post) {
+function rdt_map_post($wp_post, $crawl_seo = false) {
     $id = $wp_post['id'] ?? 0;
     $slug = $wp_post['slug'] ?? '';
     $raw_title = $wp_post['title']['rendered'] ?? '';
@@ -219,7 +221,7 @@ function rdt_map_post($wp_post) {
 
     // 0. Crawl live WordPress link to fetch exact SEO fields configured by RankMath/Yoast
     $wp_link = $wp_post['link'] ?? '';
-    if (!empty($wp_link)) {
+    if ($crawl_seo && !empty($wp_link)) {
         $live_seo = rdt_fetch_html_seo($wp_link);
         if (!empty($live_seo['title'])) $meta_title = $live_seo['title'];
         if (!empty($live_seo['description'])) $meta_description = $live_seo['description'];
@@ -325,7 +327,7 @@ function rdt_get_post_by_slug($slug) {
     
     if (!is_array($wp_posts) || empty($wp_posts)) return null;
     
-    return rdt_map_post($wp_posts[0]);
+    return rdt_map_post($wp_posts[0], true);
 }
 
 /**
